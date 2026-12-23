@@ -1,7 +1,11 @@
 import jwt from "jsonwebtoken";
 import { db } from "./db.js";
 
-const secret = process.env.JWT_SECRET || "krikbuzz-dev-secret-change-in-production";
+const secret = process.env.JWT_SECRET;
+
+if (!secret) {
+  throw new Error("JWT_SECRET is required. Add it to your .env file.");
+}
 
 if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
   console.warn("[auth] WARNING: JWT_SECRET is not set in production environment.");
