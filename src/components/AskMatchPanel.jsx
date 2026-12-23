@@ -10,7 +10,7 @@ const QUICK_QUESTIONS = [
   "What will the weather be tomorrow?",
 ];
 
-export function AskMatchPanel({ matchId, token, user, openaiConfigured, onNotify }) {
+export function AskMatchPanel({ matchId, token, user, aiConfigured, onNotify }) {
   const [question, setQuestion] = useState("Who is the top scorer?");
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -128,8 +128,8 @@ export function AskMatchPanel({ matchId, token, user, openaiConfigured, onNotify
             Strictly grounded in stored ball-by-ball data. Never invents stats; refuses unsupported questions.
           </p>
         </div>
-        <span className={`pill-mode ${openaiConfigured ? "openai" : ""}`}>
-          {openaiConfigured ? "OpenAI + Numeric Guard" : "Grounded Local Engine"}
+        <span className={`pill-mode ${aiConfigured ? "openai" : ""}`}>
+          {aiConfigured ? "Groq AI + Numeric Guard" : "Grounded Local Engine"}
         </span>
       </div>
 

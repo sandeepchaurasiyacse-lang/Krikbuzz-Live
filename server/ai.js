@@ -1,27 +1,41 @@
 import OpenAI from "openai";
 
+const GROQ_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+const GROQ_DEFAULT_MODEL = "llama-3.1-8b-instant";
+
 let client;
 let cachedKey = "";
+let cachedBaseUrl = "";
 
-export function isOpenAIConfigured() {
-  return Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim().length > 0);
+export function getAIProvider() {
+  return "groq";
 }
 
+export function isAIConfigured() {
+  return Boolean(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY.trim().length > 0);
+}
+
+// Alias kept for clarity across health endpoints and logs
+export const isGroqConfigured = isAIConfigured;
+
 function getClient() {
-  const key = (process.env.OPENAI_API_KEY || "").trim();
+  const key = (process.env.GROQ_API_KEY || "").trim();
+  const baseURL = (process.env.GROQ_BASE_URL || GROQ_DEFAULT_BASE_URL).trim();
   if (!key) return null;
-  if (!client || cachedKey !== key) {
+  if (!client || cachedKey !== key || cachedBaseUrl !== baseURL) {
     cachedKey = key;
-    client = new OpenAI({ apiKey: key, timeout: 8000, maxRetries: 1 });
+    cachedBaseUrl = baseURL;
+    // Groq exposes an OpenAI-compatible REST API
+    client = new OpenAI({ apiKey: key, baseURL, timeout: 8000, maxRetries: 1 });
   }
   return client;
 }
 
-function getModel() {
-  return process.env.OPENAI_MODEL || "gpt-4o-mini";
+export function getModel() {
+  return (process.env.GROQ_MODEL || GROQ_DEFAULT_MODEL).trim();
 }
 
-// Fast deterministic abuse filter (runs immediately, works with or without OpenAI)
+// Fast deterministic abuse filter (runs immediately, works with or without Groq)
 const ABUSE_PATTERNS = [
   /\b(kill yourself|kys|go die|i will kill you|murder you|shoot you|rape)\b/i,
   /\b(n[i1!|]gg[ae3]r|f[a@]gg?[o0]t|c[u*]nt|b[i1]tch|assh[o0]le|bastard|wh[o0]re|slut|retard)\b/i,
@@ -46,6 +60,7 @@ export async function moderateMessage(text) {
   const raw = String(text || "").trim();
   const normalized = normalizeForModeration(raw);
 
+  // Layer 1: fast deterministic rule filter
   for (const pattern of ABUSE_PATTERNS) {
     if (pattern.test(raw) || pattern.test(normalized)) {
       return {
@@ -57,31 +72,47 @@ export async function moderateMessage(text) {
     }
   }
 
+  // Layer 2: Groq LLM safety classifier (Groq does not offer a separate /moderations endpoint)
   const ai = getClient();
   if (!ai) {
     return { flagged: false, source: "rules", categories: [] };
   }
 
   try {
-    const mod = await ai.moderations.create({
-      model: process.env.OPENAI_MODERATION_MODEL || "omni-moderation-latest",
-      input: raw,
+    const response = await ai.chat.completions.create({
+      model: getModel(),
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a strict chat safety moderator for a live cricket fan chat. " +
+            "Classify the user message and return ONLY valid JSON: " +
+            "{\"flagged\": boolean, \"categories\": string[], \"reason\": string}. " +
+            "Flag ONLY genuine abuse: hate speech, slurs, harassment, threats, violence, self-harm, explicit sexual abuse, doxxing, or spam/scam links. " +
+            "Allow normal passionate cricket banter such as \"terrible shot\", \"Starc is destroying them\", or \"Bumrah is lethal\".",
+        },
+        { role: "user", content: raw },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 90,
+      temperature: 0,
     });
-    const result = mod.results?.[0];
-    if (result?.flagged) {
-      const categories = Object.entries(result.categories || {})
-        .filter(([, value]) => Boolean(value))
-        .map(([key]) => key);
+
+    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
+    if (parsed.flagged === true) {
+      const categories = Array.isArray(parsed.categories)
+        ? parsed.categories.map((c) => String(c).trim()).filter(Boolean)
+        : ["policy-violation"];
       return {
         flagged: true,
-        source: "openai",
+        source: "groq",
         categories,
-        reason: "Message blocked by AI moderation.",
+        reason: String(parsed.reason || "Message blocked by AI moderation.").trim(),
       };
     }
-    return { flagged: false, source: "openai", categories: [] };
+    return { flagged: false, source: "groq", categories: [] };
   } catch (err) {
-    console.warn("[ai:moderation] OpenAI moderation unavailable, using local rules:", err.message);
+    console.warn("[ai:moderation] Groq moderation unavailable, using local rules:", err.message);
     return { flagged: false, source: "rules-fallback", categories: [] };
   }
 }
@@ -147,18 +178,17 @@ export async function ballCommentary(ball, score) {
         },
         { role: "user", content: facts },
       ],
-      max_tokens: 70,
+      max_tokens: 75,
       temperature: 0.3,
     });
     const text = response.choices[0]?.message?.content?.trim();
     if (!text) return deterministicCommentary(ball, score);
-    // Keep strictly to one line
     const oneLine = text.replace(/\s+/g, " ");
     return verifyGroundedNumbers(oneLine, facts)
       ? oneLine
       : deterministicCommentary(ball, score);
   } catch (err) {
-    console.warn("[ai:commentary] OpenAI fallback:", err.message);
+    console.warn("[ai:commentary] Groq fallback:", err.message);
     return deterministicCommentary(ball, score);
   }
 }
@@ -180,7 +210,6 @@ export function extractAllowedNumbers(text) {
 
 export function verifyGroundedNumbers(answer, factsJson) {
   const allowed = extractAllowedNumbers(factsJson);
-  // Allow trivial structural cricket constants that don't fabricate stats
   for (const n of ["0", "1", "2", "3", "4", "6"]) {
     allowed.add(n);
   }
@@ -312,7 +341,6 @@ export function deterministicAskMatch(question, scorecard) {
   const allBatters = [...scorecard.innings1.batting, ...scorecard.innings2.batting];
   const allBowlers = [...scorecard.innings1.bowling, ...scorecard.innings2.bowling];
 
-  // Specific batter lookup
   for (const b of allBatters) {
     const parts = b.batter.toLowerCase().split(/\s+/);
     if (q.includes(b.batter.toLowerCase()) || parts.some((p) => p.length > 3 && q.includes(p))) {
@@ -321,7 +349,6 @@ export function deterministicAskMatch(question, scorecard) {
     }
   }
 
-  // Specific bowler lookup
   for (const bw of allBowlers) {
     const parts = bw.bowler.toLowerCase().split(/\s+/);
     if (q.includes(bw.bowler.toLowerCase()) || parts.some((p) => p.length > 3 && q.includes(p))) {
@@ -413,7 +440,6 @@ export async function askMatch(question, scorecard) {
     return "No deliveries have been recorded in this match yet, so I cannot answer that from stored data.";
   }
 
-  // Always block clearly out-of-scope / unanswerable questions deterministically
   if (UNANSWERABLE_PATTERNS.some((re) => re.test(String(question || "")))) {
     return "I cannot answer that from the stored match data. I can only answer questions supported by recorded ball-by-ball statistics.";
   }
@@ -448,13 +474,13 @@ export async function askMatch(question, scorecard) {
 
     // Numeric grounding firewall: verify every number in answer exists in factsJson
     if (!verifyGroundedNumbers(answer, factsJson)) {
-      console.warn("[ai:ask] Blocked ungrounded numeric claim from LLM, using deterministic fallback.");
+      console.warn("[ai:ask] Blocked ungrounded numeric claim from Groq, using deterministic fallback.");
       return deterministicAskMatch(question, scorecard);
     }
 
     return answer;
   } catch (err) {
-    console.warn("[ai:ask] OpenAI fallback:", err.message);
+    console.warn("[ai:ask] Groq fallback:", err.message);
     return deterministicAskMatch(question, scorecard);
   }
 }
@@ -540,9 +566,9 @@ export async function generateInningsSummary(inningsSnapshot) {
     if (!summary || highlights.length !== 3) return fallback;
     if (!verifyGroundedNumbers(`${summary} ${highlights.join(" ")}`, facts)) return fallback;
 
-    return { summary, highlights, source: "openai" };
+    return { summary, highlights, source: "groq" };
   } catch (err) {
-    console.warn("[ai:summary] OpenAI fallback:", err.message);
+    console.warn("[ai:summary] Groq fallback:", err.message);
     return fallback;
   }
 }

@@ -19,9 +19,9 @@ services:
         value: /opt/render/project/src/data/krikbuzz.sqlite
       - key: JWT_SECRET
         generateValue: true
-      - key: OPENAI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
-      - key: OPENAI_MODEL
-        value: gpt-4o-mini
+      - key: GROQ_MODEL
+        value: llama-3.1-8b-instant
       - key: SIM_INTERVAL_MS
         value: "2500"

@@ -783,7 +783,7 @@ export default function App() {
                 matchId={MATCH_ID}
                 token={token}
                 user={user}
-                openaiConfigured={Boolean(state?.openaiConfigured)}
+                aiConfigured={Boolean(state?.aiConfigured ?? state?.groqConfigured)}
                 onNotify={showNotice}
               />
             )}
@@ -1011,7 +1011,7 @@ export default function App() {
 
       <footer>
         <strong>KRIKBUZZ LIVE</strong>
-        <span>Real-time cricket match centre · Native WS + Grounded OpenAI</span>
+        <span>Real-time cricket match centre · Native WS + Grounded Groq AI</span>
       </footer>
     </div>
   );

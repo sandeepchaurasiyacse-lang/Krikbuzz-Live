@@ -32,7 +32,8 @@ import {
   moderateMessage,
   askMatch,
   generateInningsSummary,
-  isOpenAIConfigured,
+  isAIConfigured,
+  getModel,
 } from "./ai.js";
 import { RealtimeHub } from "./hub.js";
 import { MatchSimulator } from "./simulator.js";
@@ -336,7 +337,9 @@ export function createKrikbuzzServer({
       status: "ok",
       ok: true,
       service: "Krikbuzz Live",
-      openaiConfigured: isOpenAIConfigured(),
+      aiProvider: "groq",
+      aiConfigured: isAIConfigured(),
+      groqConfigured: isAIConfigured(),
       realtime: hub.getStats(),
       simulator: simulator.getStatus(),
       uptimeSeconds: Math.floor(process.uptime()),
@@ -435,7 +438,9 @@ export function createKrikbuzzServer({
       viewers: hub.getViewerCount(data.match.id),
       simulator: data.match.id === "demo" ? simulator.getStatus() : null,
       chat: chatRows,
-      openaiConfigured: isOpenAIConfigured(),
+      aiProvider: "groq",
+      aiConfigured: isAIConfigured(),
+      groqConfigured: isAIConfigured(),
     });
   });
 
@@ -792,7 +797,8 @@ export function createKrikbuzzServer({
       return res.json({
         answer,
         grounded: true,
-        source: isOpenAIConfigured() ? "openai+guard" : "grounded-fallback",
+        provider: "groq",
+        source: isAIConfigured() ? "groq+guard" : "grounded-fallback",
       });
     } catch {
       return res.status(503).json({ error: "AI assistant is temporarily unavailable." });
@@ -835,7 +841,7 @@ if (isMain) {
   instance.server.listen(port, () => {
     console.log(`[krikbuzz] Server listening on http://localhost:${port}`);
     console.log(`[krikbuzz] WebSocket endpoint ready at ws://localhost:${port}/ws?matchId=demo&since=0`);
-    console.log(`[krikbuzz] OpenAI mode: ${isOpenAIConfigured() ? `enabled (${process.env.OPENAI_MODEL || "gpt-4o-mini"})` : "grounded fallback (set OPENAI_API_KEY in .env)"}`);
+    console.log(`[krikbuzz] Groq AI mode: ${isAIConfigured() ? `enabled (${getModel()})` : "grounded fallback (set GROQ_API_KEY in .env)"}`);
   });
 
   const stop = async () => {

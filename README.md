@@ -1,6 +1,6 @@
 # Krikbuzz Live — Round 2
 
-A real-time, mobile-first AI cricket match centre built with **React + Vite**, **Express**, **native WebSockets (`ws`)**, **SQLite (WAL)**, **OpenAI**, and optional **Redis Pub/Sub**.
+A real-time, mobile-first AI cricket match centre built with **React + Vite**, **Express**, **native WebSockets (`ws`)**, **SQLite (WAL)**, **Groq AI** (`llama-3.1-8b-instant`), and optional **Redis Pub/Sub**.
 
 See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model, reconnect replay sequence diagram, trade-offs, and 100k-fan scaling analysis.
 
@@ -13,7 +13,7 @@ See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model,
 | **M3** | Native WS `/ws?matchId=<id>&since=<seq>`, <1s fan-out (50 clients in ~58–80ms), replay-before-live | ✅ Complete & tested |
 | **M4** | Over predictions (`0-5`, `6-10`, `11+`), locked on over start, 1/fan/over, auto-scored 10/3/0, live leaderboard | ✅ Complete & tested |
 | **M5** | Realtime fan chat (`{ text }`), 5 msgs/10s rate limit (`429`), AI moderation (`422`) | ✅ Complete & tested |
-| **M6** | Non-blocking AI ball commentary + grounded "Ask the Match" (OpenAI + numeric guard + refusal) | ✅ Complete (set `OPENAI_API_KEY` for live OpenAI) |
+| **M6** | Non-blocking AI ball commentary + grounded "Ask the Match" (Groq AI + numeric guard + refusal) | ✅ Complete (set `GROQ_API_KEY` for live Groq) |
 | **M7** | Mobile-first responsive UI, skeletons, empty/error/offline states, ARIA live regions & keyboard basics | ✅ Complete |
 | **G1** | Horizontal WS scaling across 2 instances with Redis Pub/Sub (`REDIS_URL` + `docker-compose.yml`) | ✅ Complete (optional) |
 | **G2** | AI innings summary with 3 highlights on innings completion | ✅ Complete |
@@ -26,7 +26,7 @@ See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model,
 ```bash
 # 1. Configure environment (see .env.example for all variables)
 cp .env.example .env
-# Edit .env: set a strong JWT_SECRET and your OPENAI_API_KEY
+# Edit .env: set a strong JWT_SECRET and your GROQ_API_KEY
 
 # 2. Install dependencies
 npm install
@@ -45,9 +45,9 @@ npm start
 | `PORT` | No | `4000` | HTTP + WebSocket port |
 | `JWT_SECRET` | Yes (prod) | dev fallback | Secret for signing Bearer JWTs |
 | `CLIENT_ORIGIN` | No | `*` (reflect) | Comma-separated allowed CORS origins |
-| `OPENAI_API_KEY` | Recommended | empty | Enables live OpenAI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
-| `OPENAI_MODEL` | No | `gpt-4o-mini` | Chat Completions model for commentary, Q&A & summaries |
-| `OPENAI_MODERATION_MODEL` | No | `omni-moderation-latest` | OpenAI Moderation model for chat safety |
+| `GROQ_API_KEY` | Recommended | empty | Enables live Groq AI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
+| `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model for commentary, Q&A, moderation & summaries (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) |
+| `GROQ_BASE_URL` | No | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible API endpoint |
 | `SIM_INTERVAL_MS` | No | `2500` | Demo match simulator interval (ms) |
 | `REDIS_URL` | No | empty | Enables Redis Pub/Sub cross-instance WS fan-out (**G1**) |
 | `DB_PATH` | No | `data/krikbuzz.sqlite` | SQLite file path |
@@ -89,7 +89,7 @@ Additional supporting endpoints: `GET /api/me`, `GET /api/matches/:id/state`, `G
 1. Push this repo to a **public** GitHub repository.
 2. In Render → **New** → **Blueprint** → select the repo.
 3. Render provisions the Node web service with a persistent disk for SQLite (`DB_PATH`) and auto-generates `JWT_SECRET`.
-4. Add `OPENAI_API_KEY` in Render → **Environment**.
+4. Add `GROQ_API_KEY` in Render → **Environment**.
 5. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }` and the live UI loads in an incognito window.
 
 ### Option B: Multi-Instance Docker + Redis Pub/Sub (G1)
@@ -100,12 +100,12 @@ Starts `redis`, `api-1` (`:4001`, running the simulator), and `api-2` (`:4002`, 
 
 ## AI Usage Log
 
-### Runtime AI (OpenAI)
-- **Ball Commentary (`server/ai.js` → `ballCommentary`)**: Calls `gpt-4o-mini` asynchronously after each delivery is already persisted and broadcast over `/ws`. Single sentence, supplied JSON facts only, verified by `verifyGroundedNumbers()`.
-- **Ask the Match (`server/ai.js` → `askMatch`)**: Calls `gpt-4o-mini` (`temperature: 0`) over exact pre-computed match stats JSON, preceded by an out-of-scope refusal filter and followed by the numeric grounding firewall.
-- **Chat Moderation (`server/ai.js` → `moderateMessage`)**: Runs deterministic abuse rules first, then OpenAI `omni-moderation-latest` when `OPENAI_API_KEY` is configured; returns HTTP `422` on flagged content.
+### Runtime AI (Groq — OpenAI-Compatible Endpoint)
+- **Ball Commentary (`server/ai.js` → `ballCommentary`)**: Calls Groq (`llama-3.1-8b-instant`) asynchronously after each delivery is already persisted and broadcast over `/ws`. Single sentence, supplied JSON facts only, verified by `verifyGroundedNumbers()`.
+- **Ask the Match (`server/ai.js` → `askMatch`)**: Calls Groq (`temperature: 0`) over exact pre-computed match stats JSON, preceded by an out-of-scope refusal filter and followed by the numeric grounding firewall.
+- **Chat Moderation (`server/ai.js` → `moderateMessage`)**: Runs deterministic abuse rules first, then Groq JSON-mode safety classification when `GROQ_API_KEY` is configured; returns HTTP `422` on flagged content.
 - **Innings Summary (`server/ai.js` → `generateInningsSummary`)**: Generates a 1-sentence JSON summary + 3 highlights when an innings completes, validated with `verifyGroundedNumbers()`.
-- **Graceful Fallback**: When `OPENAI_API_KEY` is unset or unreachable, deterministic grounded generators keep every feature working without hallucinations.
+- **Graceful Fallback**: When `GROQ_API_KEY` is unset or unreachable, deterministic grounded generators keep every feature working without hallucinations.
 
 ### Development AI Tooling Log
 - Used AI coding assistance (Gemini / Antigravity) to audit the starter codebase against the Round 2 contract, scaffold and refactor backend modules (`server/`), build the mobile-first PWA React UI (`src/`, `public/`), author unit/contract/50-client WS load tests (`tests/`), and draft `ARCHITECTURE.md`, `README.md`, and deployment configs.

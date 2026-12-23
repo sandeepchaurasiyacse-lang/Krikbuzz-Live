@@ -15,6 +15,8 @@ delete process.env.REDIS_URL;
 
 const { createKrikbuzzServer } = await import("../server/index.js");
 const { db } = await import("../server/db.js");
+// Ensure contract tests stay deterministic and never hit external APIs
+process.env.GROQ_API_KEY = "";
 
 let instance;
 let baseUrl;

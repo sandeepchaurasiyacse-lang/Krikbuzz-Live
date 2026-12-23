@@ -17,8 +17,8 @@ services:
       PORT: "4000"
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
       SIM_INTERVAL_MS: "2500"
     ports:
       - "4001:4000"
@@ -34,8 +34,8 @@ services:
       REDIS_URL: redis://redis:6379
       DISABLE_SIMULATOR: "1"
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
     ports:
       - "4002:4000"
     depends_on:

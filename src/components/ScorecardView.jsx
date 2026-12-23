@@ -55,7 +55,7 @@ export function ScorecardView({ scorecard }) {
         <div className="ai-summary-card" role="region" aria-label="AI innings summary">
           <div className="ai-summary-head">
             <span className="pill-gold">AI INNINGS SUMMARY</span>
-            <span className="subtle">{summary.source === "openai" ? "OpenAI" : "Grounded"}</span>
+            <span className="subtle">{summary.source === "groq" ? "Groq AI" : "Grounded"}</span>
           </div>
           <p className="summary-lead">{summary.summary}</p>
           <ul className="highlight-list">
