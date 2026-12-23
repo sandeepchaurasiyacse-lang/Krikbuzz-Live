@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Krikbuzz Live">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2544"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#d99a29"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="none" stroke="url(#gold)" stroke-opacity="0.35" stroke-width="6"/>
+  <circle cx="384" cy="128" r="24" fill="#ff4d63"/>
+  <text x="256" y="328" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="250" fill="url(#gold)">K</text>
+  <rect x="148" y="376" width="216" height="16" rx="8" fill="#1dd1a1" fill-opacity="0.85"/>
+</svg>
