@@ -1,0 +1,62 @@
+{
+  "generatedAt": "2026-12-23T10:54:00Z",
+  "generatedOnPlatform": "win32",
+  "projectType": "webapp",
+  "assertions": [
+    {
+      "name": "production-build",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "build"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": ["test"],
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "web-client-serves-home",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": [
+        "run",
+        "client:dev",
+        "--",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4178",
+        "--strictPort"
+      ],
+      "url": "http://127.0.0.1:4178/",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "api-health-endpoint",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": ["run", "start"],
+      "env": {
+        "PORT": "4179",
+        "DB_PATH": ":memory:",
+        "DISABLE_SIMULATOR": "1",
+        "JWT_SECRET": "runtime-validation-only-secret",
+        "GROQ_API_KEY": "",
+        "REDIS_URL": ""
+      },
+      "url": "http://127.0.0.1:4179/api/health",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    }
+  ]
+}

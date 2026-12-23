@@ -1,0 +1,182 @@
+{
+  "planHash": "8c7466a3a6b11eb5889fb67d420367a3b54ba576cdc44e49746c8031f809b7a1",
+  "phase": "baseline",
+  "recordedAtUtc": "2026-12-23T11:03:22.9071019Z",
+  "retryCount": 0,
+  "resetBaseline": true,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E krikbuzz-live@2.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v6.4.6 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 32 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                 \u001B[39m\u001B[1m\u001B[2m  0.84 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  0.46 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-BjvbVPk3.css  \u001B[39m\u001B[1m\u001B[2m 16.22 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  4.62 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-BgXOEC0e.js   \u001B[39m\u001B[1m\u001B[2m183.23 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 57.53 kB\u001B[22m\r\n\u001B[32m\u2713 built in 1.15s\u001B[39m\r\n",
+        "durationMs": 2749
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 1,
+        "outputSample": "\r\n\u003E krikbuzz-live@2.0.0 test\r\n\u003E node --test tests/cricket.test.js tests/contract.test.js\r\n\r\nTAP version 13\r\n# C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\bindings\\\\bindings.js:126\r\n#   err = new Error(\r\n#         ^\r\n# Error: Could not locate the bindings file. Tried:\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\Debug\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\Release\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\out\\\\Debug\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\Debug\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\out\\\\Release\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\Release\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\default\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\compiled\\\\22.19.0\\\\win32\\\\x64\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\addon-build\\\\release\\\\install-root\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\addon-build\\\\debug\\\\install-root\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\addon-build\\\\default\\\\install-root\\\\better_sqlite3.node\r\n#  \u2192 C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\lib\\\\binding\\\\node-v127-win32-x64\\\\better_sqlite3.node\r\n#     at bindings (C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\bindings\\\\bindings.js:126:9)\r\n#     at new Database (C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\lib\\\\database.js:48:64)\r\n#     at file:///C:/Users/acer/Downloads/krikbuzz-live-round2/krikbuzz-live/server/db.js:9:19\r\n#     at ModuleJob.run (node:internal/modules/esm/module_job:345:25)\r\n#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:651:26)\r\n#     at async file:///C:/Users/acer/Downloads/krikbuzz-live-round2/krikbuzz-live/tests/contract.test.js:16:34 {\r\n#   tries: [\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\build\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\build\\\\\\\\Debug\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\build\\\\\\\\Release\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\out\\\\\\\\Debug\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\Debug\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\out\\\\\\\\Release\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\Release\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbuzz-live-round2\\\\\\\\krikbuzz-live\\\\\\\\node_modules\\\\\\\\better-sqlite3\\\\\\\\build\\\\\\\\default\\\\\\\\better_sqlite3.node\u0027,\r\n#     \u0027C:\\\\\\\\Users\\\\\\\\acer\\\\\\\\Downloads\\\\\\\\krikbu\n\u2026[truncated]",
+        "durationMs": 1513,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "web-client-serves-home",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0, viewport-fit=cover\u0022 /\u003E\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#081426\u0022 /\u003E\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Krikbuzz Live \u2014 real-time AI cricket match centre with live ball-by-ball feed, predictions, fan chat, and grounded match Q\u0026A.\u0022 /\u003E\n    \u003Clink rel=\u0022manifest\u0022 href=\u0022/manifest.json\u0022 /\u003E\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/icon.svg\u0022 /\u003E\n    \u003Clink rel=\u0022apple-touch-icon\u0022 href=\u0022/icon.svg\u0022 /\u003E\n    \u003Ctitle\u003EKrikbuzz Live \u2014 Real-Time Cricket Match Centre\u003C/title\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\r\n\u003E krikbuzz-live@2.0.0 client:dev\r\n\u003E vite --host 0.0.0.0 --host 127.0.0.1 --port 4178 --strictPort\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v6.4.6\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m554\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://127.0.0.1:\u001B[1m4178\u001B[22m/\u001B[39m\r\n",
+        "durationMs": 1626
+      },
+      {
+        "name": "api-health-endpoint",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 1,
+        "outputSample": "server exited before responding (exit=1)\n--- server output ---\n\r\n\u003E krikbuzz-live@2.0.0 start\r\n\u003E node server/index.js\r\n\r\nC:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\bindings\\bindings.js:126\r\n  err = new Error(\r\n        ^\r\n\r\nError: Could not locate the bindings file. Tried:\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\build\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\build\\Debug\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\build\\Release\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\out\\Debug\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\Debug\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\out\\Release\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\Release\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\build\\default\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\compiled\\22.19.0\\win32\\x64\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\addon-build\\release\\install-root\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\addon-build\\debug\\install-root\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\addon-build\\default\\install-root\\better_sqlite3.node\r\n \u2192 C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\lib\\binding\\node-v127-win32-x64\\better_sqlite3.node\r\n    at bindings (C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\bindings\\bindings.js:126:9)\r\n    at new Database (C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live\\node_modules\\better-sqlite3\\lib\\database.js:48:64)\r\n    at file:///C:/Users/acer/Downloads/krikbuzz-live-round2/krikbuzz-live/server/db.js:9:19\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:345:25)\r\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:651:26)\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {\r\n  tries: [\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\Debug\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\Release\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\out\\\\Debug\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\Debug\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\out\\\\Release\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\Release\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\build\\\\default\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\compiled\\\\22.19.0\\\\win32\\\\x64\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\addon-build\\\\release\\\\install-root\\\\better_sqlite3.node\u0027,\r\n    \u0027C:\\\\Users\\\\acer\\\\Downloads\\\\krikbuzz-live-round2\\\\krikbuzz-live\\\\node_modules\\\\better-sqlite3\\\\addon-build\\\\debug\\\\ins\n\u2026[truncated]",
+        "durationMs": 2291
+      }
+    ],
+    "executions": [
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.19.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "10.9.3",
+        "cleanup": {
+          "RootProcessId": 19264,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.19.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "10.9.3",
+        "cleanup": {
+          "RootProcessId": 17224,
+          "Completed": true,
+          "ProcessesObserved": 9,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      },
+      {
+        "source": "web-client-serves-home",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "run",
+          "client:dev",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "4178",
+          "--strictPort"
+        ],
+        "cwd": "C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.19.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "10.9.3",
+        "cleanup": {
+          "RootProcessId": 14568,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 6,
+          "Failure": null
+        }
+      },
+      {
+        "source": "api-health-endpoint",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "run",
+          "start"
+        ],
+        "cwd": "C:\\Users\\acer\\Downloads\\krikbuzz-live-round2\\krikbuzz-live",
+        "env": {
+          "PORT": "4179",
+          "DB_PATH": ":memory:",
+          "DISABLE_SIMULATOR": "1",
+          "JWT_SECRET": "\u003Credacted\u003E",
+          "GROQ_API_KEY": "\u003Credacted\u003E",
+          "REDIS_URL": ""
+        },
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.19.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "10.9.3",
+        "cleanup": {
+          "RootProcessId": 10532,
+          "Completed": true,
+          "ProcessesObserved": 7,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}
