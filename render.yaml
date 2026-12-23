@@ -1,0 +1,27 @@
+# Render Blueprint — deploys BOTH the built React PWA, Express API, and native /ws WebSocket
+# with a persistent disk for SQLite. (Vercel Serverless cannot keep stateful /ws + SQLite.)
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: krikbuzz-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /opt/render/project/src/data/krikbuzz.sqlite
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: SIM_INTERVAL_MS
+        value: "2500"

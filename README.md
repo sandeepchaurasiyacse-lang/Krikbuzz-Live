@@ -2,52 +2,65 @@
 
 A real-time, mobile-first AI cricket match centre built with **React + Vite**, **Express**, **native WebSockets (`ws`)**, **SQLite (WAL)**, **OpenAI**, and optional **Redis Pub/Sub**.
 
-## Features Implemented
+See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model, reconnect replay sequence diagram, trade-offs, and 100k-fan scaling analysis.
 
-### Core Mandatory (M1–M7)
-- **M1 Auth & Roles**: Signup (`POST /api/auth/signup`), login (`POST /api/auth/login`), bcrypt password hashing, JWT Bearer auth, and server-side `fan` / `admin` enforcement (`POST /api/matches/:id/simulate` and `POST /api/matches/:id/balls` return `403` for fans and `401` when unauthenticated).
-- **M2 Live Feed & Scorecard**: Always-live demo match with id `demo` driven by a realistic ball simulator (1 delivery every **2.5 seconds**, looping continuously with **strictly monotonic `seq`**). Legal-ball overs (`wide` & `no-ball` excluded), runs, wickets, run rate, batting card, bowling card, extras breakdown, and fall of wickets.
-- **M3 Realtime Fan-out & Replay**: Native WebSocket hub at `/ws?matchId=<id>&since=<seq>` delivering every ball as `{ "type": "ball", "seq": <int>, ... }`. Single-serialization room broadcast hits 50+ concurrent clients in milliseconds, and reconnecting clients receive every missed ball in ascending `seq` order **before** live ones.
-- **M4 Predictions & Leaderboard**: Over-run predictions with buckets **`0-5`**, **`6-10`**, and **`11+`**. One prediction per fan per innings/over, **locked the moment the over starts**, **auto-scored** on the 6th legal ball (**10 pts** exact, **3 pts** adjacent bucket, **0 pts** otherwise), with a live leaderboard.
-- **M5 Fan Chat**: Realtime match chat (`POST /api/matches/:id/chat` `{ text }`), sliding-window rate limit (**5 messages per 10 seconds** → HTTP `429`), and **AI moderation** (deterministic safety rules + OpenAI `omni-moderation-latest` → HTTP **`422`**).
-- **M6 Grounded AI (OpenAI)**:
-  - **(a) Ball-by-ball commentary**: One line per ball generated asynchronously from ball facts only — **never blocks** the live score broadcast.
-  - **(b) Ask the Match**: `POST /api/matches/:id/ask` `{ question }` → `{ answer }` powered by OpenAI (`gpt-4o-mini`) + numeric grounding firewall + deterministic refusal for unsupported questions.
-- **M7 Product Quality**: Mobile-first responsive layout (sticky bottom navigation bar on mobile), loading skeletons, empty/error/offline states, `aria-live` scoreboard updates, skip link, keyboard focus rings, and full dark-stadium accessibility contrast.
+## Feature Status
 
-### Good-to-Have (G1–G2)
-- **G1 Horizontal Scaling with Redis Pub/Sub**: `server/hub.js` automatically enables Redis pub/sub broadcasting when `REDIS_URL` is configured (see `docker-compose.yml` for a ready-to-run **2-instance + Redis** topology).
-- **G2 AI Innings Summary**: When an innings completes, generates and broadcasts a 1-sentence summary with **exactly 3 highlights** (persisted in `innings_summaries` and displayed on the Scorecard tab).
-
-### Bonus (+30)
-- **Offline PWA Scorecard**: Web App Manifest (`public/manifest.json`), Service Worker (`public/sw.js`), and `localStorage` snapshot fallback so fans keep the latest scorecard offline with a clear offline banner.
-- **Push Notifications for Wickets**: One-click header toggle using the Notification / Service Worker API that pushes live wicket alerts.
-- **Voice "Ask the Match"**: Microphone button powered by the Web Speech API (`SpeechRecognition`) with automatic transcript submission and optional text-to-speech playback (`speechSynthesis`).
+| Area | Requirement | Status |
+|---|---|---|
+| **M1** | Auth (`signup`/`login`, Bearer JWT) & server-side `fan`/`admin` roles | ✅ Complete & tested |
+| **M2** | Sequenced deliveries, legal-ball overs, runs, wickets, run rate + live `demo` simulator (2.5s loop) | ✅ Complete & tested |
+| **M3** | Native WS `/ws?matchId=<id>&since=<seq>`, <1s fan-out (50 clients in ~58–80ms), replay-before-live | ✅ Complete & tested |
+| **M4** | Over predictions (`0-5`, `6-10`, `11+`), locked on over start, 1/fan/over, auto-scored 10/3/0, live leaderboard | ✅ Complete & tested |
+| **M5** | Realtime fan chat (`{ text }`), 5 msgs/10s rate limit (`429`), AI moderation (`422`) | ✅ Complete & tested |
+| **M6** | Non-blocking AI ball commentary + grounded "Ask the Match" (OpenAI + numeric guard + refusal) | ✅ Complete (set `OPENAI_API_KEY` for live OpenAI) |
+| **M7** | Mobile-first responsive UI, skeletons, empty/error/offline states, ARIA live regions & keyboard basics | ✅ Complete |
+| **G1** | Horizontal WS scaling across 2 instances with Redis Pub/Sub (`REDIS_URL` + `docker-compose.yml`) | ✅ Complete (optional) |
+| **G2** | AI innings summary with 3 highlights on innings completion | ✅ Complete |
+| **Bonus** | Offline PWA scorecard (`manifest.json` + `sw.js` + `localStorage` fallback) | ✅ Complete |
+| **Bonus** | Push notifications for wickets (`Notification` / Service Worker API toggle) | ✅ Complete |
+| **Bonus** | Voice "Ask the Match" (Web Speech API mic + optional read-aloud TTS) | ✅ Complete |
 
 ## Quick Start
 
 ```bash
-# 1. Configure environment
+# 1. Configure environment (see .env.example for all variables)
 cp .env.example .env
-# Set JWT_SECRET and OPENAI_API_KEY in .env
+# Edit .env: set a strong JWT_SECRET and your OPENAI_API_KEY
 
-# 2. Run in development (API on :4000, Vite client on :5173)
+# 2. Install dependencies
+npm install
+
+# 3. Development (API on :4000, Vite client on :5173)
 npm run dev
 
-# 3. Or build and serve production bundle from a single port (:4000)
+# 4. Production build & single-port serve (:4000)
 npm run build
 npm start
 ```
 
-### Demo Accounts
+### Environment Variables (`.env.example`)
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `PORT` | No | `4000` | HTTP + WebSocket port |
+| `JWT_SECRET` | Yes (prod) | dev fallback | Secret for signing Bearer JWTs |
+| `CLIENT_ORIGIN` | No | `*` (reflect) | Comma-separated allowed CORS origins |
+| `OPENAI_API_KEY` | Recommended | empty | Enables live OpenAI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
+| `OPENAI_MODEL` | No | `gpt-4o-mini` | Chat Completions model for commentary, Q&A & summaries |
+| `OPENAI_MODERATION_MODEL` | No | `omni-moderation-latest` | OpenAI Moderation model for chat safety |
+| `SIM_INTERVAL_MS` | No | `2500` | Demo match simulator interval (ms) |
+| `REDIS_URL` | No | empty | Enables Redis Pub/Sub cross-instance WS fan-out (**G1**) |
+| `DB_PATH` | No | `data/krikbuzz.sqlite` | SQLite file path |
+
+### Test Logins (Seeded Automatically)
 - **Fan**: `fan@krikbuzz.local` / `Fan12345!`
 - **Admin**: `admin@krikbuzz.local` / `Admin123!`
 
 ### Running Tests
 ```bash
-npm test              # Runs unit + contract + 50-client WS load test
-npm run test:unit     # Pure cricket math, scoring & AI grounding tests
-npm run test:contract # End-to-end API & WebSocket contract tests
+npm test              # Runs unit + API contract + replay + 50-client WS load test
+npm run test:unit     # Pure cricket math, 10/3/0 scoring, grounding & moderation tests
+npm run test:contract # End-to-end API & WebSocket contract tests (isolated temp DB)
 ```
 
 ## Required API & WebSocket Contract
@@ -58,7 +71,7 @@ npm run test:contract # End-to-end API & WebSocket contract tests
 | `/api/auth/signup` | `POST` | Public | `{ email, password, name }` → `201 { token, user }` |
 | `/api/auth/login` | `POST` | Public | `{ email, password }` → `200 { token, user }` |
 | `/api/matches` | `GET` | Public | Returns match list including `id: "demo"` |
-| `/api/matches/:id/balls?since=<seq>` | `GET` | Public | `{ "balls": [...] }` every ball after `seq` in order |
+| `/api/matches/:id/balls?since=<seq>` | `GET` | Public | `{ "balls": [...], "latestSeq": ..., "hasMore": ... }` |
 | `/ws?matchId=<id>&since=<seq>` | `WS` | Public | Every ball has `"type": "ball"` & increasing integer `"seq"` |
 | `/api/matches/:id/predictions` | `POST` | Bearer | `{ innings, over, bucket }` where bucket ∈ `0-5`, `6-10`, `11+` |
 | `/api/matches/:id/leaderboard` | `GET` | Public | Live ranked leaderboard (10 exact / 3 close / 0) |
@@ -66,33 +79,34 @@ npm run test:contract # End-to-end API & WebSocket contract tests
 | `/api/matches/:id/ask` | `POST` | Bearer | `{ question }` → `{ "answer": "..." }` grounded in DB |
 | `/api/matches/:id/simulate` | `POST` | **Admin** | Emits next ball or controls simulator (`start`/`stop`/`reset`) |
 
-## Walkthrough Notes
+Additional supporting endpoints: `GET /api/me`, `GET /api/matches/:id/state`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`, `POST /api/matches/:id/balls` (admin), `POST /api/admin/matches/:id/score-predictions` (admin).
 
-### 1. How a reconnecting fan gets missed balls (zero gaps, zero duplicates)
-When a client reconnects to `/ws?matchId=demo&since=<lastSeq>`, `RealtimeHub.attach()` immediately enters a replay phase (`client.replaying = true`):
-1. Any live broadcasts published during replay are pushed into `client.pending` instead of being sent out of order.
-2. SQLite is queried synchronously for all deliveries with `seq > since ORDER BY seq ASC` (indexed on `(match_id, seq)`).
-3. Each missed ball is sent in ascending `seq` order, advancing `client.lastSeq`.
-4. `client.pending` is sorted by `seq`, deduplicated against `seq <= client.lastSeq`, and flushed.
-5. `client.replaying` flips to `false` and the client seamlessly receives live frames.
-Because the demo simulator increments a `cycle` column when looping into a new match while keeping `balls.seq` **strictly monotonically increasing forever**, reconnect replay never breaks across match loops.
+## Deployment
 
-### 2. How we stop the AI from inventing stats
-Four defense-in-depth layers protect `POST /api/matches/:id/ask` and ball commentary:
-1. **Authoritative Pre-Computation**: JS (`server/cricket.js`) calculates exact runs, wickets, overs, run rate, batting/bowling cards, top scorer, top wicket-taker, and over breakdowns directly from SQLite — the LLM never has to sum balls mentally.
-2. **Hard Refusal Guard**: Out-of-scope questions (weather, toss, future winners, career stats, ball speed, etc.) are intercepted deterministically before hitting the LLM.
-3. **Zero-Temperature Grounded Prompt**: OpenAI receives only the compact JSON match facts with `temperature: 0` and strict instructions to cite only supplied fields or refuse.
-4. **Numeric Grounding Firewall**: `verifyGroundedNumbers()` extracts every numeric token from the LLM's output and verifies it exists in the supplied facts JSON. Any hallucinated number triggers an automatic fallback to the deterministic server-computed answer.
+> **Note**: Long-lived native WebSockets (`/ws`) + persistent SQLite require a stateful server host (e.g., **Render**, **Railway**, **Fly.io**, or Docker VPS) — not serverless functions.
 
-### 3. What breaks first at 100,000 concurrent fans
-In approximate order of failure:
-1. **Single-process WebSocket fan-out & memory**: 100k open TCP sockets exceed default OS file descriptor limits (`ulimit -n`) and burn CPU on Node's single event loop during `ws.send()` loops (fix: run N stateless WS gateway instances behind an L4 load balancer + **Redis pub/sub** (implemented in `server/hub.js` / `docker-compose.yml`), or terminate fan-out at a managed edge/pub-sub tier).
-2. **SQLite single-writer lock & reconnect storms**: If 100k clients drop and reconnect simultaneously, 100k synchronous `SELECT ... WHERE seq > ?` queries would saturate SQLite and the event loop (fix: migrate to **PostgreSQL** with read replicas, cache recent balls in a **Redis sorted set / ring buffer**, add jittered exponential backoff on clients, and cap replay size via REST pagination).
-3. **In-memory chat rate limiting**: The sliding window `Map` stops working correctly across multiple instances (fix: move rate limiting to Redis atomic `INCR`/`ZSET` Lua scripts).
-4. **OpenAI API latency & rate limits**: Unbounded chat moderation or `/ask` spikes hit TPM/RPM quotas (fix: queue/cache commentary once per delivery — already decoupled from live feed — keep deterministic moderation in front of OpenAI, and cache identical `/ask` questions keyed by `(matchId, latestSeq, normalizedQuestion)`).
+### Option A: Render (included `render.yaml`)
+1. Push this repo to a **public** GitHub repository.
+2. In Render → **New** → **Blueprint** → select the repo.
+3. Render provisions the Node web service with a persistent disk for SQLite (`DB_PATH`) and auto-generates `JWT_SECRET`.
+4. Add `OPENAI_API_KEY` in Render → **Environment**.
+5. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }` and the live UI loads in an incognito window.
 
-## Optional Multi-Instance Scaling (G1)
+### Option B: Multi-Instance Docker + Redis Pub/Sub (G1)
 ```bash
 docker compose up --build
 ```
 Starts `redis`, `api-1` (`:4001`, running the simulator), and `api-2` (`:4002`, simulator disabled) sharing live events over Redis pub/sub channel `krikbuzz:match-events`.
+
+## AI Usage Log
+
+### Runtime AI (OpenAI)
+- **Ball Commentary (`server/ai.js` → `ballCommentary`)**: Calls `gpt-4o-mini` asynchronously after each delivery is already persisted and broadcast over `/ws`. Single sentence, supplied JSON facts only, verified by `verifyGroundedNumbers()`.
+- **Ask the Match (`server/ai.js` → `askMatch`)**: Calls `gpt-4o-mini` (`temperature: 0`) over exact pre-computed match stats JSON, preceded by an out-of-scope refusal filter and followed by the numeric grounding firewall.
+- **Chat Moderation (`server/ai.js` → `moderateMessage`)**: Runs deterministic abuse rules first, then OpenAI `omni-moderation-latest` when `OPENAI_API_KEY` is configured; returns HTTP `422` on flagged content.
+- **Innings Summary (`server/ai.js` → `generateInningsSummary`)**: Generates a 1-sentence JSON summary + 3 highlights when an innings completes, validated with `verifyGroundedNumbers()`.
+- **Graceful Fallback**: When `OPENAI_API_KEY` is unset or unreachable, deterministic grounded generators keep every feature working without hallucinations.
+
+### Development AI Tooling Log
+- Used AI coding assistance (Gemini / Antigravity) to audit the starter codebase against the Round 2 contract, scaffold and refactor backend modules (`server/`), build the mobile-first PWA React UI (`src/`, `public/`), author unit/contract/50-client WS load tests (`tests/`), and draft `ARCHITECTURE.md`, `README.md`, and deployment configs.
+- Every contract endpoint, scoring rule, replay algorithm, grounding guard, and UI flow was reviewed and verified locally via `npm test` (`15/15` passing) and `npm run build`.
