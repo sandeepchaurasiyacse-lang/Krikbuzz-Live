@@ -8,7 +8,7 @@ See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model,
 
 | Area | Requirement | Status |
 |---|---|---|
-| **M1** | Auth (`signup`/`login`, Bearer JWT) & server-side `fan`/`admin` roles | ✅ Complete & tested |
+| **M1** | Auth (`signup`/`login`, email verification before fan login, Bearer JWT) & server-side `fan`/`admin` roles | ✅ Complete & tested |
 | **M2** | Sequenced deliveries, legal-ball overs, runs, wickets, run rate + live `demo` simulator (2.5s loop) | ✅ Complete & tested |
 | **M3** | Native WS `/ws?matchId=<id>&since=<seq>`, <1s fan-out (50 clients in ~58–80ms), replay-before-live | ✅ Complete & tested |
 | **M4** | Over predictions (`0-5`, `6-10`, `11+`), locked on over start, 1/fan/over, auto-scored 10/3/0, live leaderboard | ✅ Complete & tested |
@@ -45,6 +45,13 @@ npm start
 | `PORT` | No | `4000` | HTTP + WebSocket port |
 | `JWT_SECRET` | Yes | None | Secret for signing Bearer JWTs; at least 32 characters in production |
 | `CLIENT_ORIGIN` | No | `*` (reflect) | Comma-separated allowed CORS origins |
+| `SMTP_HOST` | Yes for fan signup | None | SMTP server used to send email verification links (Gmail: `smtp.gmail.com`) |
+| `SMTP_PORT` | No | `465` | SMTP port (`465` uses TLS by default) |
+| `SMTP_SECURE` | No | `true` for port 465 | Set `true` for implicit TLS, `false` for STARTTLS |
+| `SMTP_USER` | Yes for fan signup | None | Gmail address used to authenticate to SMTP |
+| `SMTP_PASSWORD` | Yes for fan signup | None | Gmail App Password; never use your regular Gmail password |
+| `EMAIL_FROM` | No | `SMTP_USER` | Sender address/name for verification mail |
+| `APP_ORIGIN` | Yes outside Render | Render service URL | Public app origin used to construct the verification link |
 | `GROQ_API_KEY` | Recommended | empty | Enables live Groq AI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
 | `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model for commentary, Q&A, moderation & summaries (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) |
 | `GROQ_BASE_URL` | No | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible API endpoint |
@@ -58,6 +65,8 @@ npm start
 These accounts are seeded only outside production:
 - **Fan**: `fan@krikbuzz.local` / `Fan12345!`
 - **Admin**: `admin@krikbuzz.local` / `Admin123!`
+
+New fan signups stay pending until the verification link sent to their email is opened. Existing fan accounts from older database files must verify before they can sign in; bootstrap/admin accounts remain verified.
 
 ### Running Tests
 ```bash
@@ -93,8 +102,10 @@ Additional supporting endpoints: `GET /api/me`, `GET /api/matches/:id/state`, `G
 2. In Render → **New** → **Blueprint** → select the repo.
 3. Render provisions the Node web service with a persistent disk for SQLite (`DB_PATH`) and auto-generates `JWT_SECRET`.
 4. Set `BOOTSTRAP_ADMIN_EMAIL` and a strong `BOOTSTRAP_ADMIN_PASSWORD` in Render → **Environment** to create the first admin. Once that account is created, remove both values.
-5. Optionally add a new `GROQ_API_KEY` in Render → **Environment** for live Groq features. Without it, grounded local fallbacks remain active.
-6. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }` and the live UI loads in an incognito window.
+5. Configure Gmail SMTP in Render → **Environment**: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<Google App Password>`, and `EMAIL_FROM=<your Gmail address>`. Create an App Password in your Google Account after enabling 2-Step Verification; never use your normal Gmail password.
+6. Set `APP_ORIGIN` to `https://<your-service>.onrender.com` so verification links return to your deployed app.
+7. Optionally add a new `GROQ_API_KEY` in Render → **Environment** for live Groq features. Without it, grounded local fallbacks remain active.
+8. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }`, `emailVerificationConfigured` is `true`, and the live UI loads in an incognito window. Test signup using an inbox you can access, open its verification link, then sign in.
 
 Do not reuse credentials from the development demo accounts in production. If a provider API key has ever been committed or shared, revoke it and issue a replacement before deploying.
 

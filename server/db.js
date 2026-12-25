@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'fan' CHECK(role IN ('fan', 'admin')),
+  email_verified INTEGER NOT NULL DEFAULT 0 CHECK(email_verified IN (0, 1)),
+  email_verification_token_hash TEXT,
+  email_verification_expires_at INTEGER,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -124,6 +127,22 @@ CREATE TABLE IF NOT EXISTS innings_summaries (
 );
 `);
 
+const userColumns = new Set(db.prepare("PRAGMA table_info(users)").all().map((column) => column.name));
+if (!userColumns.has("email_verified")) {
+  db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0 CHECK(email_verified IN (0, 1))");
+}
+if (!userColumns.has("email_verification_token_hash")) {
+  db.exec("ALTER TABLE users ADD COLUMN email_verification_token_hash TEXT");
+}
+if (!userColumns.has("email_verification_expires_at")) {
+  db.exec("ALTER TABLE users ADD COLUMN email_verification_expires_at INTEGER");
+}
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_users_email_verification_token
+  ON users(email_verification_token_hash);
+`);
+db.prepare("UPDATE users SET email_verified = 1 WHERE role = 'admin'").run();
+
 // Ensure the always-live demo match exists with id = 'demo'
 if (!db.prepare("SELECT id FROM matches WHERE id = ?").get("demo")) {
   db.prepare(
@@ -159,7 +178,7 @@ if (process.env.NODE_ENV === "production") {
     }
     if (!existing) {
       db.prepare(
-        "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')"
+        "INSERT INTO users(name, email, password_hash, role, email_verified) VALUES(?, ?, ?, 'admin', 1)"
       ).run("Match Admin", adminEmail, bcrypt.hashSync(adminPassword, 10));
     }
   }
@@ -167,16 +186,23 @@ if (process.env.NODE_ENV === "production") {
   const adminEmail = "admin@krikbuzz.local";
   if (!db.prepare("SELECT id FROM users WHERE email = ?").get(adminEmail)) {
     db.prepare(
-      "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')"
+      "INSERT INTO users(name, email, password_hash, role, email_verified) VALUES(?, ?, ?, 'admin', 1)"
     ).run("Match Admin", adminEmail, bcrypt.hashSync("Admin123!", 10));
   }
 
   const fanEmail = "fan@krikbuzz.local";
   if (!db.prepare("SELECT id FROM users WHERE email = ?").get(fanEmail)) {
     db.prepare(
-      "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'fan')"
+      "INSERT INTO users(name, email, password_hash, role, email_verified) VALUES(?, ?, ?, 'fan', 1)"
     ).run("Demo Fan", fanEmail, bcrypt.hashSync("Fan12345!", 10));
   }
+  db.prepare(`
+    UPDATE users
+    SET email_verified = 1,
+        email_verification_token_hash = NULL,
+        email_verification_expires_at = NULL
+    WHERE email IN (?, ?)
+  `).run(adminEmail, fanEmail);
 }
 
 export function getMatch(matchId) {

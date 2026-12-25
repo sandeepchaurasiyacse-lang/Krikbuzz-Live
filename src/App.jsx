@@ -80,6 +80,28 @@ export default function App() {
     setNotice({ text, tone });
   }, []);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const verificationToken = url.searchParams.get("verifyEmail");
+    if (!verificationToken) return undefined;
+
+    url.searchParams.delete("verifyEmail");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+
+    apiRequest("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token: verificationToken }),
+    })
+      .then((result) => {
+        localStorage.setItem("kb_token", result.token);
+        setToken(result.token);
+        setUser(result.user);
+        showNotice("Email verified. You are signed in.", "success");
+      })
+      .catch((error) => showNotice(error.message, "error"));
+    return undefined;
+  }, [showNotice]);
+
   const refreshState = useCallback(async () => {
     try {
       const [s, lb] = await Promise.all([
@@ -267,10 +289,36 @@ export default function App() {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      if (authMode === "signup") {
+        setAuthMode("login");
+        setAuthPassword("");
+        showNotice(res.message, "success");
+        return;
+      }
       localStorage.setItem("kb_token", res.token);
       setToken(res.token);
       setUser(res.user);
       showNotice(`Welcome, ${res.user.name} (${res.user.role})!`, "success");
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!authEmail.trim()) {
+      showNotice("Enter your email address first.", "error");
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest("/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email: authEmail }),
+      });
+      showNotice(res.message, "success");
     } catch (err) {
       showNotice(err.message, "error");
     } finally {
@@ -965,6 +1013,16 @@ export default function App() {
               >
                 {authMode === "login" ? "New here? Create account" : "Already have an account? Sign in"}
               </button>
+              {authMode === "login" && (
+                <button
+                  type="button"
+                  className="linkbtn"
+                  onClick={handleResendVerification}
+                  disabled={authBusy}
+                >
+                  Resend verification email
+                </button>
+              )}
             </form>
           </section>
         )}

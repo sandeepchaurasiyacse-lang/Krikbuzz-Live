@@ -42,9 +42,14 @@ export function auth(req, res, next) {
   }
   try {
     const payload = jwt.verify(token, secret);
-    const row = db.prepare("SELECT id, name, email, role FROM users WHERE id = ?").get(payload.id);
+    const row = db
+      .prepare("SELECT id, name, email, role, email_verified FROM users WHERE id = ?")
+      .get(payload.id);
     if (!row) {
       return res.status(401).json({ error: "User account no longer exists." });
+    }
+    if (!row.email_verified) {
+      return res.status(403).json({ error: "Email verification required." });
     }
     req.user = safeUser(row);
     return next();

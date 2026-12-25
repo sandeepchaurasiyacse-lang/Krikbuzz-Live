@@ -26,6 +26,8 @@ let wsBaseUrl;
 let fanToken;
 let fan2Token;
 let adminToken;
+let emailVerificationReady = true;
+const verificationEmails = [];
 
 async function jsonReq(pathname, { token, method = "GET", body } = {}) {
   const res = await fetch(`${baseUrl}${pathname}`, {
@@ -57,7 +59,11 @@ function openWs(qs) {
 }
 
 test.before(async () => {
-  instance = createKrikbuzzServer({ startSimulator: false });
+  instance = createKrikbuzzServer({
+    startSimulator: false,
+    emailVerificationConfigured: () => emailVerificationReady,
+    sendVerificationEmail: async (message) => verificationEmails.push(message),
+  });
   await new Promise((resolve) => instance.server.listen(0, "127.0.0.1", resolve));
   const addr = instance.server.address();
   baseUrl = `http://127.0.0.1:${addr.port}`;
@@ -82,7 +88,7 @@ test("production startup requires an explicitly configured admin and never seeds
   const moduleUrl = new URL("../server/db.js", import.meta.url).href;
   const script = `
     import { db } from ${JSON.stringify(moduleUrl)};
-    console.log(JSON.stringify(db.prepare("SELECT email, role FROM users ORDER BY email").all()));
+    console.log(JSON.stringify(db.prepare("SELECT email, role, email_verified FROM users ORDER BY email").all()));
     db.close();
   `;
   const productionDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "krikbuzz-production-test-"));
@@ -106,7 +112,7 @@ test("production startup requires an explicitly configured admin and never seeds
         BOOTSTRAP_ADMIN_EMAIL: "owner@example.com",
         BOOTSTRAP_ADMIN_PASSWORD: "a-unique-production-password",
       }),
-      [{ email: "owner@example.com", role: "admin" }]
+      [{ email: "owner@example.com", role: "admin", email_verified: 1 }]
     );
   } finally {
     fs.rmSync(productionDbDir, { recursive: true, force: true });
@@ -120,14 +126,77 @@ test("GET /api/health returns { status: 'ok' }", async () => {
 });
 
 test("M1 Auth: signup, login, duplicate 409, and server-side role enforcement", async () => {
+  emailVerificationReady = false;
+  const unavailableEmail = await jsonReq("/api/auth/signup", {
+    method: "POST",
+    body: { name: "No Sender", email: "pending@example.com", password: "password123" },
+  });
+  assert.equal(unavailableEmail.status, 503);
+  assert.equal(
+    db.prepare("SELECT id FROM users WHERE email = ?").get("pending@example.com"),
+    undefined
+  );
+  emailVerificationReady = true;
+
+  const malformedEmail = await jsonReq("/api/auth/signup", {
+    method: "POST",
+    body: { name: "Bad Email", email: "not-an-email", password: "password123" },
+  });
+  assert.equal(malformedEmail.status, 400);
+
   const signup = await jsonReq("/api/auth/signup", {
     method: "POST",
     body: { name: "Test Fan", email: "alice@example.com", password: "password123", role: "admin" },
   });
-  assert.equal(signup.status, 201);
-  assert.ok(signup.data.token);
-  assert.equal(signup.data.user.role, "fan"); // Never honor client-supplied admin role
-  fanToken = signup.data.token;
+  assert.equal(signup.status, 202);
+  assert.equal(signup.data.token, undefined);
+  assert.equal(
+    db.prepare("SELECT email_verified FROM users WHERE email = ?").get("alice@example.com")
+      .email_verified,
+    0
+  );
+
+  const preVerificationLogin = await jsonReq("/api/auth/login", {
+    method: "POST",
+    body: { email: "alice@example.com", password: "password123" },
+  });
+  assert.equal(preVerificationLogin.status, 403);
+
+  const resend = await jsonReq("/api/auth/resend-verification", {
+    method: "POST",
+    body: { email: "alice@example.com" },
+  });
+  assert.equal(resend.status, 202);
+  const aliceEmails = verificationEmails.filter((message) => message.to === "alice@example.com");
+  assert.equal(aliceEmails.length, 2);
+  const aliceVerificationToken = new URL(
+    aliceEmails[aliceEmails.length - 1].verificationUrl
+  ).searchParams.get("verifyEmail");
+  const supersededVerification = await jsonReq("/api/auth/verify-email", {
+    method: "POST",
+    body: {
+      token: new URL(aliceEmails[0].verificationUrl).searchParams.get("verifyEmail"),
+    },
+  });
+  assert.equal(supersededVerification.status, 400);
+  const verifiedSignup = await jsonReq("/api/auth/verify-email", {
+    method: "POST",
+    body: { token: aliceVerificationToken },
+  });
+  assert.equal(verifiedSignup.status, 200);
+  assert.ok(verifiedSignup.data.token);
+  assert.equal(verifiedSignup.data.user.role, "fan"); // Never honor client-supplied admin role
+  const fanLogin = await jsonReq("/api/auth/login", {
+    method: "POST",
+    body: { email: "alice@example.com", password: "password123" },
+  });
+  assert.equal(fanLogin.status, 200);
+  fanToken = fanLogin.data.token;
+
+  db.prepare("UPDATE users SET email_verified = 0 WHERE email = ?").run("alice@example.com");
+  const oldSession = await jsonReq("/api/me", { token: fanToken });
+  assert.equal(oldSession.status, 403);
+  db.prepare("UPDATE users SET email_verified = 1 WHERE email = ?").run("alice@example.com");
 
   const dup = await jsonReq("/api/auth/signup", {
     method: "POST",
@@ -139,8 +208,23 @@ test("M1 Auth: signup, login, duplicate 409, and server-side role enforcement", 
     method: "POST",
     body: { name: "Bob Fan", email: "bob@example.com", password: "password123" },
   });
-  assert.equal(fan2.status, 201);
-  fan2Token = fan2.data.token;
+  assert.equal(fan2.status, 202);
+  const bobEmail = verificationEmails.find((message) => message.to === "bob@example.com");
+  assert.ok(bobEmail);
+  const bobVerification = await jsonReq("/api/auth/verify-email", {
+    method: "POST",
+    body: {
+      token: new URL(bobEmail.verificationUrl).searchParams.get("verifyEmail"),
+    },
+  });
+  assert.equal(bobVerification.status, 200);
+  fan2Token = bobVerification.data.token;
+
+  const reusedVerification = await jsonReq("/api/auth/verify-email", {
+    method: "POST",
+    body: { token: aliceVerificationToken },
+  });
+  assert.equal(reusedVerification.status, 400);
 
   const login = await jsonReq("/api/auth/login", {
     method: "POST",

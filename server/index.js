@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import http from "node:http";
 import fs from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,10 +38,28 @@ import {
 } from "./ai.js";
 import { RealtimeHub } from "./hub.js";
 import { MatchSimulator } from "./simulator.js";
+import {
+  isEmailVerificationConfigured,
+  sendVerificationEmail as sendSmtpVerificationEmail,
+} from "./email.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RATE_LIMIT_WINDOW_MS = 10_000;
 const RATE_LIMIT_MAX_MSGS = 5;
+const EMAIL_PATTERN =
+  /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+function isValidEmail(email) {
+  const [localPart] = email.split("@");
+  return (
+    email.length <= 254 &&
+    localPart.length <= 64 &&
+    !localPart.startsWith(".") &&
+    !localPart.endsWith(".") &&
+    !localPart.includes("..") &&
+    EMAIL_PATTERN.test(email)
+  );
+}
 
 const insertBallTx = db.transaction((matchId, cycle, input) => {
   const nextSeq =
@@ -122,6 +141,8 @@ export function createKrikbuzzServer({
   startSimulator = process.env.DISABLE_SIMULATOR !== "1",
   simIntervalMs = Number(process.env.SIM_INTERVAL_MS) || 2500,
   redisUrl = process.env.REDIS_URL || "",
+  sendVerificationEmail = sendSmtpVerificationEmail,
+  emailVerificationConfigured = isEmailVerificationConfigured,
 } = {}) {
   const app = express();
   const server = http.createServer(app);
@@ -129,6 +150,7 @@ export function createKrikbuzzServer({
   const hub = new RealtimeHub({ redisUrl });
   const rateBuckets = new Map(); // "userId:matchId" -> number[] timestamps
   const inFlightSummaries = new Set(); // "matchId:cycle:innings"
+  const verificationResendAt = new Map();
 
   app.use(
     cors({
@@ -136,6 +158,43 @@ export function createKrikbuzzServer({
     })
   );
   app.use(express.json({ limit: "32kb" }));
+
+  function getAppOrigin() {
+    const configuredOrigin =
+      process.env.APP_ORIGIN ||
+      process.env.RENDER_EXTERNAL_URL ||
+      (process.env.NODE_ENV === "production" ? "" : "http://localhost:5173");
+    if (!configuredOrigin) return "";
+    try {
+      const url = new URL(configuredOrigin);
+      if (process.env.NODE_ENV === "production" && url.protocol !== "https:") return "";
+      return url.origin;
+    } catch {
+      return "";
+    }
+  }
+
+  function isVerificationReady() {
+    return Boolean(emailVerificationConfigured() && getAppOrigin());
+  }
+
+  async function sendVerificationLink(user) {
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+    db.prepare(`
+      UPDATE users
+      SET email_verification_token_hash = ?, email_verification_expires_at = ?
+      WHERE id = ? AND email_verified = 0
+    `).run(tokenHash, expiresAt, user.id);
+
+    const verificationUrl = new URL("/", getAppOrigin());
+    verificationUrl.searchParams.set("verifyEmail", token);
+    await sendVerificationEmail({
+      to: user.email,
+      verificationUrl: verificationUrl.toString(),
+    });
+  }
 
   function getMatchScorecard(matchId) {
     const match = getMatch(matchId);
@@ -340,6 +399,7 @@ export function createKrikbuzzServer({
       aiProvider: "groq",
       aiConfigured: isAIConfigured(),
       groqConfigured: isAIConfigured(),
+      emailVerificationConfigured: isVerificationReady(),
       realtime: hub.getStats(),
       simulator: simulator.getStatus(),
       uptimeSeconds: Math.floor(process.uptime()),
@@ -351,29 +411,135 @@ export function createKrikbuzzServer({
     const name = String(req.body?.name || "").trim();
     const email = String(req.body?.email || "").toLowerCase().trim();
     const password = String(req.body?.password || "");
-
-    if (!name || !email || !email.includes("@") || password.length < 6) {
+    if (!name || !isValidEmail(email) || password.length < 6) {
       return res.status(400).json({
         error: "Valid name, email, and password (at least 6 characters) are required.",
+      });
+    }
+
+    const existing = db
+      .prepare("SELECT id, email_verified FROM users WHERE email = ?")
+      .get(email);
+    if (existing) {
+      return existing.email_verified
+        ? res.status(409).json({ error: "An account with that email already exists." })
+        : res.status(409).json({
+            error: "This account is awaiting email verification. Request a new verification link.",
+          });
+    }
+    if (!isVerificationReady()) {
+      return res.status(503).json({
+        error: "Email verification is not configured. Please try again later.",
       });
     }
 
     try {
       const hash = await bcrypt.hash(password, 10);
       const info = db
-        .prepare("INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'fan')")
-        .run(name.slice(0, 80), email.slice(0, 120), hash);
-      const user = safeUser(
-        db.prepare("SELECT id, name, email, role FROM users WHERE id = ?").get(info.lastInsertRowid)
-      );
-      return res.status(201).json({ token: signToken(user), user });
-    } catch {
-      return res.status(409).json({ error: "An account with that email already exists." });
+        .prepare(
+          "INSERT INTO users(name, email, password_hash, role, email_verified) VALUES(?, ?, ?, 'fan', 0)"
+        )
+        .run(name.slice(0, 80), email, hash);
+
+      const user = db
+        .prepare("SELECT id, name, email, role FROM users WHERE id = ?")
+        .get(info.lastInsertRowid);
+      try {
+        await sendVerificationLink(user);
+      } catch (error) {
+        console.error("[auth] Verification email delivery failed:", error.message);
+        return res.status(502).json({
+          error: "We could not send the verification email. Try resending it shortly.",
+        });
+      }
+      return res.status(202).json({
+        message: "Check your inbox for a verification link before signing in.",
+      });
+    } catch (error) {
+      if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+        return res.status(409).json({ error: "An account with that email already exists." });
+      }
+      console.error("[auth] Signup failed:", error.message);
+      return res.status(500).json({ error: "Could not create the account." });
     }
   };
 
   app.post("/api/auth/signup", handleSignup);
   app.post("/api/auth/register", handleSignup);
+
+  app.post("/api/auth/resend-verification", async (req, res) => {
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: "A valid email address is required." });
+    }
+    if (!isVerificationReady()) {
+      return res.status(503).json({
+        error: "Email verification is not configured. Please try again later.",
+      });
+    }
+
+    const user = db
+      .prepare("SELECT id, name, email, role, email_verified FROM users WHERE email = ?")
+      .get(email);
+    const now = Date.now();
+    const lastSentAt = verificationResendAt.get(email) || 0;
+    if (
+      user &&
+      !user.email_verified &&
+      user.role === "fan" &&
+      now - lastSentAt >= 60_000
+    ) {
+      verificationResendAt.set(email, now);
+      try {
+        await sendVerificationLink(user);
+      } catch (error) {
+        console.error("[auth] Verification email resend failed:", error.message);
+        return res.status(502).json({
+          error: "We could not send the verification email. Please try again later.",
+        });
+      }
+    }
+
+    return res.status(202).json({
+      message: "If an unverified account exists, a link will be sent when the resend cooldown allows it.",
+    });
+  });
+
+  app.post("/api/auth/verify-email", (req, res) => {
+    const token = String(req.body?.token || "").trim();
+    if (token.length < 32 || token.length > 128) {
+      return res.status(400).json({ error: "Verification link is invalid or expired." });
+    }
+
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const row = db
+      .prepare(`
+        SELECT * FROM users
+        WHERE email_verification_token_hash = ?
+          AND email_verified = 0
+          AND email_verification_expires_at > ?
+      `)
+      .get(tokenHash, Date.now());
+    if (!row) {
+      return res.status(400).json({ error: "Verification link is invalid or expired." });
+    }
+
+    const updated = db
+      .prepare(`
+        UPDATE users
+        SET email_verified = 1,
+            email_verification_token_hash = NULL,
+            email_verification_expires_at = NULL
+        WHERE id = ? AND email_verified = 0 AND email_verification_token_hash = ?
+      `)
+      .run(row.id, tokenHash);
+    if (updated.changes !== 1) {
+      return res.status(400).json({ error: "Verification link is invalid or expired." });
+    }
+
+    const user = safeUser(row);
+    return res.json({ token: signToken(user), user });
+  });
 
   app.post("/api/auth/login", async (req, res) => {
     const email = String(req.body?.email || "").toLowerCase().trim();
@@ -384,6 +550,9 @@ export function createKrikbuzzServer({
     const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
     if (!row || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: "Invalid email or password." });
+    }
+    if (!row.email_verified) {
+      return res.status(403).json({ error: "Verify your email address before signing in." });
     }
     const user = safeUser(row);
     return res.json({ token: signToken(user), user });
