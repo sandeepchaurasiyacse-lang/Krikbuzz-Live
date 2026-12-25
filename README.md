@@ -115,4 +115,4 @@ Starts `redis`, `api-1` (`:4001`, running the simulator), and `api-2` (`:4002`, 
 
 ### Development AI Tooling Log
 - Used AI coding assistance (Gemini / Antigravity) to audit the starter codebase against the Round 2 contract, scaffold and refactor backend modules (`server/`), build the mobile-first PWA React UI (`src/`, `public/`), author unit/contract/50-client WS load tests (`tests/`), and draft `ARCHITECTURE.md`, `README.md`, and deployment configs.
-- Every contract endpoint, scoring rule, replay algorithm, grounding guard, and UI flow was reviewed and verified locally via `npm test` (`15/15` passing) and `npm run build`.
+- Every contract endpoint, scoring rule, replay algorithm, grounding guard, and UI flow was reviewed and verified locally via `npm test` (`16/16` passing) and `npm run build`.
