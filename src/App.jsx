@@ -41,8 +41,8 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("kb_token") || "");
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
-  const [authEmail, setAuthEmail] = useState("fan@krikbuzz.local");
-  const [authPassword, setAuthPassword] = useState("Fan12345!");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -920,30 +920,6 @@ export default function App() {
               <p className="subtle">
                 Sign in or create a fan account to chat, predict overs, and ask the AI match analyst.
               </p>
-              <div className="demo-creds">
-                <button
-                  type="button"
-                  className="chip-btn"
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthEmail("fan@krikbuzz.local");
-                    setAuthPassword("Fan12345!");
-                  }}
-                >
-                  Fill Demo Fan
-                </button>
-                <button
-                  type="button"
-                  className="chip-btn"
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthEmail("admin@krikbuzz.local");
-                    setAuthPassword("Admin123!");
-                  }}
-                >
-                  Fill Demo Admin
-                </button>
-              </div>
             </div>
 
             <form onSubmit={handleAuth} className="authform">

@@ -7,8 +7,8 @@ if (!secret) {
   throw new Error("JWT_SECRET is required. Add it to your .env file.");
 }
 
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
-  console.warn("[auth] WARNING: JWT_SECRET is not set in production environment.");
+if (process.env.NODE_ENV === "production" && secret.length < 32) {
+  throw new Error("JWT_SECRET must be at least 32 characters in production.");
 }
 
 export function safeUser(row) {

@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import WebSocket from "ws";
 
 // Isolate contract tests with a fresh temporary SQLite DB and disabled auto-interval
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "krikbuzz-test-"));
 process.env.DB_PATH = path.join(tmpDir, "test.sqlite");
+process.env.NODE_ENV = "test";
 process.env.DISABLE_SIMULATOR = "1";
 process.env.JWT_SECRET = "contract-test-secret-123456";
 delete process.env.OPENAI_API_KEY;
@@ -73,6 +75,41 @@ test.after(async () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   } catch {
     // Windows WAL handle may linger briefly on temp cleanup
+  }
+});
+
+test("production startup requires an explicitly configured admin and never seeds demo accounts", () => {
+  const moduleUrl = new URL("../server/db.js", import.meta.url).href;
+  const script = `
+    import { db } from ${JSON.stringify(moduleUrl)};
+    console.log(JSON.stringify(db.prepare("SELECT email, role FROM users ORDER BY email").all()));
+    db.close();
+  `;
+  const productionDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "krikbuzz-production-test-"));
+  const runStartup = (name, extraEnv = {}) => {
+    const output = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        DB_PATH: path.join(productionDbDir, `${name}.sqlite`),
+        ...extraEnv,
+      },
+    });
+    return JSON.parse(output.trim());
+  };
+
+  try {
+    assert.deepEqual(runStartup("empty"), []);
+    assert.deepEqual(
+      runStartup("bootstrapped", {
+        BOOTSTRAP_ADMIN_EMAIL: "owner@example.com",
+        BOOTSTRAP_ADMIN_PASSWORD: "a-unique-production-password",
+      }),
+      [{ email: "owner@example.com", role: "admin" }]
+    );
+  } finally {
+    fs.rmSync(productionDbDir, { recursive: true, force: true });
   }
 });
 

@@ -12,13 +12,15 @@ services:
 
   api-1:
     build: .
+    volumes:
+      - krikbuzz-data:/app/data
     environment:
       NODE_ENV: production
       PORT: "4000"
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
       SIM_INTERVAL_MS: "2500"
     ports:
       - "4001:4000"
@@ -28,12 +30,14 @@ services:
 
   api-2:
     build: .
+    volumes:
+      - krikbuzz-data:/app/data
     environment:
       NODE_ENV: production
       PORT: "4000"
       REDIS_URL: redis://redis:6379
       DISABLE_SIMULATOR: "1"
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
     ports:
@@ -41,3 +45,6 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+
+volumes:
+  krikbuzz-data:

@@ -26,7 +26,7 @@ See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for system diagrams, ER data model,
 ```bash
 # 1. Configure environment (see .env.example for all variables)
 cp .env.example .env
-# Edit .env: set a strong JWT_SECRET and your GROQ_API_KEY
+# Edit .env: set a random JWT_SECRET (at least 32 characters) and optionally your GROQ_API_KEY
 
 # 2. Install dependencies
 npm install
@@ -43,7 +43,7 @@ npm start
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `PORT` | No | `4000` | HTTP + WebSocket port |
-| `JWT_SECRET` | Yes (prod) | dev fallback | Secret for signing Bearer JWTs |
+| `JWT_SECRET` | Yes | None | Secret for signing Bearer JWTs; at least 32 characters in production |
 | `CLIENT_ORIGIN` | No | `*` (reflect) | Comma-separated allowed CORS origins |
 | `GROQ_API_KEY` | Recommended | empty | Enables live Groq AI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
 | `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model for commentary, Q&A, moderation & summaries (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) |
@@ -51,8 +51,11 @@ npm start
 | `SIM_INTERVAL_MS` | No | `2500` | Demo match simulator interval (ms) |
 | `REDIS_URL` | No | empty | Enables Redis Pub/Sub cross-instance WS fan-out (**G1**) |
 | `DB_PATH` | No | `data/krikbuzz.sqlite` | SQLite file path |
+| `BOOTSTRAP_ADMIN_EMAIL` | No | None | Email for the first production admin account |
+| `BOOTSTRAP_ADMIN_PASSWORD` | No | None | Password for the first production admin account (at least 12 characters); remove after bootstrap |
 
-### Test Logins (Seeded Automatically)
+### Development Test Logins
+These accounts are seeded only outside production:
 - **Fan**: `fan@krikbuzz.local` / `Fan12345!`
 - **Admin**: `admin@krikbuzz.local` / `Admin123!`
 
@@ -86,11 +89,14 @@ Additional supporting endpoints: `GET /api/me`, `GET /api/matches/:id/state`, `G
 > **Note**: Long-lived native WebSockets (`/ws`) + persistent SQLite require a stateful server host (e.g., **Render**, **Railway**, **Fly.io**, or Docker VPS) — not serverless functions.
 
 ### Option A: Render (included `render.yaml`)
-1. Push this repo to a **public** GitHub repository.
+1. Push this repo to GitHub (a private repository is fine).
 2. In Render → **New** → **Blueprint** → select the repo.
 3. Render provisions the Node web service with a persistent disk for SQLite (`DB_PATH`) and auto-generates `JWT_SECRET`.
-4. Add `GROQ_API_KEY` in Render → **Environment**.
-5. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }` and the live UI loads in an incognito window.
+4. Set `BOOTSTRAP_ADMIN_EMAIL` and a strong `BOOTSTRAP_ADMIN_PASSWORD` in Render → **Environment** to create the first admin. Once that account is created, remove both values.
+5. Optionally add a new `GROQ_API_KEY` in Render → **Environment** for live Groq features. Without it, grounded local fallbacks remain active.
+6. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }` and the live UI loads in an incognito window.
+
+Do not reuse credentials from the development demo accounts in production. If a provider API key has ever been committed or shared, revoke it and issue a replacement before deploying.
 
 ### Option B: Multi-Instance Docker + Redis Pub/Sub (G1)
 ```bash

@@ -139,19 +139,44 @@ if (!db.prepare("SELECT id FROM matches WHERE id = ?").get("demo")) {
   );
 }
 
-// Seed demo accounts (never overwrite if already present)
-const adminEmail = "admin@krikbuzz.local";
-if (!db.prepare("SELECT id FROM users WHERE email = ?").get(adminEmail)) {
-  db.prepare(
-    "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')"
-  ).run("Match Admin", adminEmail, bcrypt.hashSync("Admin123!", 10));
-}
+if (process.env.NODE_ENV === "production") {
+  db.prepare("UPDATE users SET role = 'fan' WHERE email = ? AND role = 'admin'")
+    .run("admin@krikbuzz.local");
 
-const fanEmail = "fan@krikbuzz.local";
-if (!db.prepare("SELECT id FROM users WHERE email = ?").get(fanEmail)) {
-  db.prepare(
-    "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'fan')"
-  ).run("Demo Fan", fanEmail, bcrypt.hashSync("Fan12345!", 10));
+  const adminEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || "").trim().toLowerCase();
+  const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || "";
+
+  if (Boolean(adminEmail) !== Boolean(adminPassword)) {
+    throw new Error("Set both BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to bootstrap an admin.");
+  }
+  if (adminPassword && adminPassword.length < 12) {
+    throw new Error("BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters.");
+  }
+  if (adminEmail && adminPassword) {
+    const existing = db.prepare("SELECT role FROM users WHERE email = ?").get(adminEmail);
+    if (existing && existing.role !== "admin") {
+      throw new Error("BOOTSTRAP_ADMIN_EMAIL already belongs to a non-admin account.");
+    }
+    if (!existing) {
+      db.prepare(
+        "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')"
+      ).run("Match Admin", adminEmail, bcrypt.hashSync(adminPassword, 10));
+    }
+  }
+} else {
+  const adminEmail = "admin@krikbuzz.local";
+  if (!db.prepare("SELECT id FROM users WHERE email = ?").get(adminEmail)) {
+    db.prepare(
+      "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')"
+    ).run("Match Admin", adminEmail, bcrypt.hashSync("Admin123!", 10));
+  }
+
+  const fanEmail = "fan@krikbuzz.local";
+  if (!db.prepare("SELECT id FROM users WHERE email = ?").get(fanEmail)) {
+    db.prepare(
+      "INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'fan')"
+    ).run("Demo Fan", fanEmail, bcrypt.hashSync("Fan12345!", 10));
+  }
 }
 
 export function getMatch(matchId) {
