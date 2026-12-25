@@ -448,6 +448,7 @@ export function createKrikbuzzServer({
         await sendVerificationLink(user);
       } catch (error) {
         console.error("[auth] Verification email delivery failed:", error.message);
+        db.prepare("DELETE FROM users WHERE id = ? AND email_verified = 0").run(user.id);
         return res.status(502).json({
           error: "We could not send the verification email. Try resending it shortly.",
         });

@@ -27,6 +27,7 @@ let fanToken;
 let fan2Token;
 let adminToken;
 let emailVerificationReady = true;
+let failVerificationEmail = false;
 const verificationEmails = [];
 
 async function jsonReq(pathname, { token, method = "GET", body } = {}) {
@@ -62,7 +63,10 @@ test.before(async () => {
   instance = createKrikbuzzServer({
     startSimulator: false,
     emailVerificationConfigured: () => emailVerificationReady,
-    sendVerificationEmail: async (message) => verificationEmails.push(message),
+    sendVerificationEmail: async (message) => {
+      if (failVerificationEmail) throw new Error("test SMTP failure");
+      verificationEmails.push(message);
+    },
   });
   await new Promise((resolve) => instance.server.listen(0, "127.0.0.1", resolve));
   const addr = instance.server.address();
@@ -143,6 +147,30 @@ test("M1 Auth: signup, login, duplicate 409, and server-side role enforcement", 
     body: { name: "Bad Email", email: "not-an-email", password: "password123" },
   });
   assert.equal(malformedEmail.status, 400);
+
+  failVerificationEmail = true;
+  const failedDelivery = await jsonReq("/api/auth/signup", {
+    method: "POST",
+    body: { name: "Retry Fan", email: "retry@example.com", password: "password123" },
+  });
+  failVerificationEmail = false;
+  assert.equal(failedDelivery.status, 502);
+  assert.equal(db.prepare("SELECT id FROM users WHERE email = ?").get("retry@example.com"), undefined);
+
+  const retrySignup = await jsonReq("/api/auth/signup", {
+    method: "POST",
+    body: { name: "Retry Fan", email: "retry@example.com", password: "password123" },
+  });
+  assert.equal(retrySignup.status, 202);
+  const retryVerification = verificationEmails.find((message) => message.to === "retry@example.com");
+  assert.ok(retryVerification);
+  const retryVerified = await jsonReq("/api/auth/verify-email", {
+    method: "POST",
+    body: {
+      token: new URL(retryVerification.verificationUrl).searchParams.get("verifyEmail"),
+    },
+  });
+  assert.equal(retryVerified.status, 200);
 
   const signup = await jsonReq("/api/auth/signup", {
     method: "POST",
