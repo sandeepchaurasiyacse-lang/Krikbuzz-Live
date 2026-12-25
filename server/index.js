@@ -490,7 +490,6 @@ export function createKrikbuzzServer({
       user.role === "fan" &&
       now - lastSentAt >= 60_000
     ) {
-      verificationResendAt.set(email, now);
       try {
         await sendVerificationLink(user);
       } catch (error) {
@@ -499,6 +498,7 @@ export function createKrikbuzzServer({
           error: "We could not send the verification email. Please try again later.",
         });
       }
+      verificationResendAt.set(email, now);
     }
 
     return res.status(202).json({

@@ -45,12 +45,15 @@ npm start
 | `PORT` | No | `4000` | HTTP + WebSocket port |
 | `JWT_SECRET` | Yes | None | Secret for signing Bearer JWTs; at least 32 characters in production |
 | `CLIENT_ORIGIN` | No | `*` (reflect) | Comma-separated allowed CORS origins |
-| `SMTP_HOST` | Yes for fan signup | None | SMTP server used to send email verification links (Gmail: `smtp.gmail.com`) |
+| `EMAIL_PROVIDER` | No | `smtp` | Email delivery provider: `brevo` (HTTPS API, recommended on Render Free) or `smtp` |
+| `BREVO_API_KEY` | Yes when using Brevo | None | Private Brevo API key; keep it in the hosting provider's secret environment settings |
+| `EMAIL_FROM` | Yes when using Brevo | None | Sender email address verified in Brevo; SMTP defaults to `SMTP_USER` |
+| `EMAIL_FROM_NAME` | No | `Krikbuzz Live` | Display name for verification emails |
+| `SMTP_HOST` | Yes when using SMTP | None | SMTP server used to send verification links |
 | `SMTP_PORT` | No | `465` | SMTP port (`465` uses TLS by default) |
 | `SMTP_SECURE` | No | `true` for port 465 | Set `true` for implicit TLS, `false` for STARTTLS |
-| `SMTP_USER` | Yes for fan signup | None | Gmail address used to authenticate to SMTP |
-| `SMTP_PASSWORD` | Yes for fan signup | None | Gmail App Password; never use your regular Gmail password |
-| `EMAIL_FROM` | No | `SMTP_USER` | Sender address/name for verification mail |
+| `SMTP_USER` | Yes when using SMTP | None | SMTP account used to authenticate |
+| `SMTP_PASSWORD` | Yes when using SMTP | None | SMTP provider password or app password; never use a regular Gmail password |
 | `APP_ORIGIN` | Yes outside Render | Render service URL | Public app origin used to construct the verification link |
 | `GROQ_API_KEY` | Recommended | empty | Enables live Groq AI commentary, Q&A, moderation & innings summaries (deterministic grounded fallback runs when unset) |
 | `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model for commentary, Q&A, moderation & summaries (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) |
@@ -80,7 +83,7 @@ npm run test:contract # End-to-end API & WebSocket contract tests (isolated temp
 | Endpoint | Method | Auth | Notes |
 |---|---|---|---|
 | `/api/health` | `GET` | Public | Returns `{ "status": "ok", ... }` |
-| `/api/auth/signup` | `POST` | Public | `{ email, password, name }` → `201 { token, user }` |
+| `/api/auth/signup` | `POST` | Public | `{ email, password, name }` → `202 { message }`; verification link required before login |
 | `/api/auth/login` | `POST` | Public | `{ email, password }` → `200 { token, user }` |
 | `/api/matches` | `GET` | Public | Returns match list including `id: "demo"` |
 | `/api/matches/:id/balls?since=<seq>` | `GET` | Public | `{ "balls": [...], "latestSeq": ..., "hasMore": ... }` |
@@ -102,10 +105,10 @@ Additional supporting endpoints: `GET /api/me`, `GET /api/matches/:id/state`, `G
 2. In Render → **New** → **Blueprint** → select the repo.
 3. Render provisions the Node web service with a persistent disk for SQLite (`DB_PATH`) and auto-generates `JWT_SECRET`.
 4. Set `BOOTSTRAP_ADMIN_EMAIL` and a strong `BOOTSTRAP_ADMIN_PASSWORD` in Render → **Environment** to create the first admin. Once that account is created, remove both values.
-5. Configure Gmail SMTP in Render → **Environment**: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<Google App Password>`, and `EMAIL_FROM=<your Gmail address>`. Create an App Password in your Google Account after enabling 2-Step Verification; never use your normal Gmail password.
+5. Configure email delivery in Render → **Environment**. On the Free plan, use the Brevo HTTPS API: set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY=<your private Brevo API key>`, and `EMAIL_FROM=<sender address verified in Brevo>`. Optionally set `EMAIL_FROM_NAME=Krikbuzz Live`. Keep the API key only in Render; do not commit it. SMTP can be used on hosts that permit outbound SMTP, but Render Free SMTP connections time out.
 6. Set `APP_ORIGIN` to `https://<your-service>.onrender.com` so verification links return to your deployed app.
 7. Optionally add a new `GROQ_API_KEY` in Render → **Environment** for live Groq features. Without it, grounded local fallbacks remain active.
-8. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }`, `emailVerificationConfigured` is `true`, and the live UI loads in an incognito window. Test signup using an inbox you can access, open its verification link, then sign in.
+8. Verify `https://<your-service>.onrender.com/api/health` returns `{ "status": "ok" }`, `emailVerificationConfigured` is `true`, and the live UI loads in an incognito window. Then test signup with an inbox you can access, open its verification link, and confirm sign-in. A true readiness flag confirms required variables exist; it does not verify that the provider accepted a message.
 
 Do not reuse credentials from the development demo accounts in production. If a provider API key has ever been committed or shared, revoke it and issue a replacement before deploying.
 

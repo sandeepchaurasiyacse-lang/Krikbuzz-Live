@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import WebSocket from "ws";
+import { isEmailVerificationConfigured, sendVerificationEmail } from "../server/email.js";
 
 // Isolate contract tests with a fresh temporary SQLite DB and disabled auto-interval
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "krikbuzz-test-"));
@@ -29,6 +30,59 @@ let adminToken;
 let emailVerificationReady = true;
 let failVerificationEmail = false;
 const verificationEmails = [];
+
+test("Brevo email delivery uses the HTTPS API and requires a verified sender configuration", async () => {
+  const savedEnv = {
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    BREVO_API_KEY: process.env.BREVO_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+  };
+  process.env.EMAIL_PROVIDER = "brevo";
+  process.env.BREVO_API_KEY = "test-brevo-key";
+  process.env.EMAIL_FROM = "verified@example.com";
+  process.env.EMAIL_FROM_NAME = "Krikbuzz Tests";
+  process.env.APP_ORIGIN = "https://krikbuzz.example";
+
+  try {
+    process.env.BREVO_API_KEY = "";
+    assert.equal(isEmailVerificationConfigured(), false);
+    process.env.BREVO_API_KEY = "test-brevo-key";
+    assert.equal(isEmailVerificationConfigured(), true);
+    let requestUrl;
+    let requestOptions;
+    await sendVerificationEmail(
+      { to: "fan@example.com", verificationUrl: "https://krikbuzz.example/?verifyEmail=test" },
+      async (url, options) => {
+        requestUrl = url;
+        requestOptions = options;
+        return { ok: true, status: 201, text: async () => "" };
+      }
+    );
+    assert.equal(requestUrl, "https://api.brevo.com/v3/smtp/email");
+    assert.equal(requestOptions.method, "POST");
+    assert.equal(requestOptions.headers["api-key"], "test-brevo-key");
+    assert.deepEqual(JSON.parse(requestOptions.body).to, [{ email: "fan@example.com" }]);
+    assert.equal(
+      JSON.parse(requestOptions.body).sender.email,
+      "verified@example.com"
+    );
+
+    await assert.rejects(
+      sendVerificationEmail(
+        { to: "fan@example.com", verificationUrl: "https://krikbuzz.example/?verifyEmail=test" },
+        async () => ({ ok: false, status: 401, text: async () => "unauthorized" })
+      ),
+      /Brevo email API request failed \(401\)/
+    );
+  } finally {
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
 
 async function jsonReq(pathname, { token, method = "GET", body } = {}) {
   const res = await fetch(`${baseUrl}${pathname}`, {
@@ -183,6 +237,19 @@ test("M1 Auth: signup, login, duplicate 409, and server-side role enforcement", 
       .email_verified,
     0
   );
+
+  failVerificationEmail = true;
+  const failedResend = await jsonReq("/api/auth/resend-verification", {
+    method: "POST",
+    body: { email: "alice@example.com" },
+  });
+  failVerificationEmail = false;
+  assert.equal(failedResend.status, 502);
+  const retriedResend = await jsonReq("/api/auth/resend-verification", {
+    method: "POST",
+    body: { email: "alice@example.com" },
+  });
+  assert.equal(retriedResend.status, 202);
 
   const preVerificationLogin = await jsonReq("/api/auth/login", {
     method: "POST",
